@@ -11,6 +11,7 @@ public class CommonClassClient {
 
     public static void initClient() {
         ClientEventRegistrar registrar = ClientEventRegistrar.getInstance();
+        BundleTabsClient.init(registrar);
         ClientBalmEventRegister.registerEvents();
         ModRenderers.clientInitialize(BalmClient.getRenderers());
         ModScreens.clientInitialize(BalmClient.getScreens());

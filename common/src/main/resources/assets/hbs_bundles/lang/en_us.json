@@ -1,0 +1,14 @@
+{
+  "itemGroup.hbs_bundles.hbs_bundles": "HBs Bundles",
+  "item.hbs_bundles.tools_bundle": "Tools Bundle",
+  "item.hbs_bundles.magic_bundle": "Magic Bundle",
+  "item.hbs_bundles.nature_bundle": "Nature Bundle",
+  "item.hbs_bundles.blocks_bundle": "Blocks Bundle",
+  "item.hbs_bundles.ores_bundle": "Ores Bundle",
+  "bundle.hbs_bundles.tools": "Tools",
+  "bundle.hbs_bundles.magic": "Magic",
+  "bundle.hbs_bundles.nature": "Nature",
+  "bundle.hbs_bundles.blocks": "Blocks",
+  "bundle.hbs_bundles.ores": "Ores",
+  "bundle.hbs_bundles.main": "Inventory"
+}

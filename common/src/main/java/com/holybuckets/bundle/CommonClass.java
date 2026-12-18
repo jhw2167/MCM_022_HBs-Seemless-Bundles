@@ -3,6 +3,7 @@ package com.holybuckets.bundle;
 import com.holybuckets.foundation.event.BalmEventRegister;
 import com.holybuckets.bundle.block.ModBlocks;
 import com.holybuckets.bundle.block.be.ModBlockEntities;
+import com.holybuckets.bundle.config.BundlesConfig;
 import com.holybuckets.bundle.item.ModItems;
 import com.holybuckets.bundle.menu.ModMenus;
 import com.holybuckets.bundle.platform.Services;
@@ -30,7 +31,7 @@ public class CommonClass {
         }
 
         //RegisterConfigs
-        //Balm.getConfig().registerConfig(ChallengeTempleConfig.class);
+        Balm.getConfig().registerConfig(BundlesConfig.class);
         BundlesMain.INSTANCE = new BundlesMain();
         BalmEventRegister.registerEvents();
         BalmEventRegister.registerCommands();

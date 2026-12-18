@@ -1,55 +1,57 @@
 package com.holybuckets.bundle;
 
 
+import com.holybuckets.bundle.config.BundlesConfig;
+import com.holybuckets.bundle.config.ModConfig;
+import com.holybuckets.bundle.core.BundleViewSwitcher;
 import com.holybuckets.foundation.event.EventRegistrar;
-import com.holybuckets.bundle.config.TemplateConfig;
 import net.blay09.mods.balm.api.Balm;
 import net.blay09.mods.balm.api.event.EventPriority;
 import net.blay09.mods.balm.api.event.server.ServerStartingEvent;
+import net.blay09.mods.balm.api.event.server.ServerStoppedEvent;
 
-/**
- * Main instance of the mod, initialize this class statically via commonClass
- * This class will init all major Manager instances and events for the mod
- */
 public class BundlesMain {
-    private static boolean DEV_MODE = false;;
-    private static TemplateConfig CONFIG;
+    private static boolean DEV_MODE = false;
     public static BundlesMain INSTANCE;
+
+    public static BundlesConfig CONFIG;
+    public static ModConfig MOD_CONFIG;
 
     public BundlesMain()
     {
         super();
         INSTANCE = this;
         init();
-        // LoggerProject.logInit( "001000", this.getClass().getName() ); // Uncomment if you have a logging system in place
     }
 
     private void init()
     {
-
-        /*
-        Proxy for external APIs which are platform dependent
-        this.portalApi = (PortalApi) Balm.platformProxy()
-            .withFabric("com.holybuckets.challengetemple.externalapi.FabricPortalApi")
-            .withForge("com.holybuckets.challengetemple.externalapi.ForgePortalApi")
-            .build();
-            */
-
-        //Events
         EventRegistrar registrar = EventRegistrar.getInstance();
-        //ChallengeBlockBehavior.init(registrar);
+        BundleViewSwitcher.init(registrar);
 
-
-        //register local events
-        registrar.registerOnBeforeServerStarted(this::onServerStarting);
-
+        registrar.registerOnBeforeServerStarted(BundlesMain::onBeforeServerStarted, EventPriority.High);
+        registrar.registerOnServerStopped(this::onServerStopped, EventPriority.Low);
     }
 
-    private void onServerStarting(ServerStartingEvent e) {
-        CONFIG = Balm.getConfig().getActiveConfig(TemplateConfig.class);
-        //this.DEV_MODE = CONFIG.devMode;
-        this.DEV_MODE = false;
+    private static void onBeforeServerStarted(ServerStartingEvent e) {
+        CONFIG = Balm.getConfig().getActiveConfig(BundlesConfig.class);
+        DEV_MODE = false;
+        MOD_CONFIG = ModConfig.init(CONFIG);
     }
 
+    private void onServerStopped(ServerStoppedEvent e) {
+        MOD_CONFIG = null;
+        CONFIG = null;
+        ModConfig.clear();
+    }
+
+
+    public BundlesConfig getGeneralConfig() {
+        return CONFIG;
+    }
+
+    public ModConfig getModConfig() {
+        return MOD_CONFIG;
+    }
 
 }
