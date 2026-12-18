@@ -1,23 +1,22 @@
 package com.holybuckets.bundle.core;
 
+import com.holybuckets.bundle.item.BucketsBundleItem;
 import net.minecraft.core.NonNullList;
-import net.minecraft.world.Container;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.util.Mth;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 
-public class BucketsBundleInventory implements Container {
+public class BucketsBundleInventory extends SimpleContainer {
 
     private final BucketsBundle bundle;
-    private final NonNullList<ItemStack> items = NonNullList.withSize(BucketsBundle.SIZE, ItemStack.EMPTY);
-    private ItemStack source;
-    private boolean dirty;
+    private ItemStack source = ItemStack.EMPTY;
+    private int unlockedSlots;
+    private boolean loading;
 
     public BucketsBundleInventory(BucketsBundle bundle, ItemStack source) {
+        super(BucketsBundle.SIZE);
         this.bundle = bundle;
-        this.source = source;
-        this.dirty = false;
-        load();
+        attach(source);
     }
 
     public BucketsBundle getBundle() {
@@ -28,79 +27,74 @@ public class BucketsBundleInventory implements Container {
         return source;
     }
 
-    public boolean isDirty() {
-        return dirty;
+    public int getUnlockedSlots() {
+        return unlockedSlots;
+    }
+
+    public void setUnlockedSlots(int count) {
+        this.unlockedSlots = Mth.clamp(count, 0, BucketsBundle.SIZE);
+        flush();
+    }
+
+    public boolean isLocked(int slot) {
+        return slot >= unlockedSlots;
     }
 
     public void attach(ItemStack source) {
-
+        this.source = source;
+        load();
     }
 
     public void load() {
-
+        loading = true;
+        NonNullList<ItemStack> items = BucketsBundleItem.readContents(source);
+        for (int i = 0; i < getContainerSize(); i++) {
+            setItem(i, items.get(i));
+        }
+        unlockedSlots = BucketsBundleItem.readUnlockedSlots(source);
+        loading = false;
     }
 
     public void flush() {
-
+        if (loading || source.isEmpty()) return;
+        BucketsBundleItem.writeContents(source, copyItems());
+        BucketsBundleItem.writeUnlockedSlots(source, unlockedSlots);
     }
 
-
-    @Override
-    public int getContainerSize() {
-        return BucketsBundle.SIZE;
-    }
-
-    @Override
-    public boolean isEmpty() {
-        for (ItemStack stack : items) {
-            if (!stack.isEmpty()) return false;
+    public NonNullList<ItemStack> copyItems() {
+        NonNullList<ItemStack> items = NonNullList.withSize(getContainerSize(), ItemStack.EMPTY);
+        for (int i = 0; i < getContainerSize(); i++) {
+            items.set(i, getItem(i).copy());
         }
-        return true;
+        return items;
     }
 
-    @Override
-    public ItemStack getItem(int slot) {
-        return items.get(slot);
-    }
-
-    @Override
-    public ItemStack removeItem(int slot, int count) {
-        ItemStack removed = ContainerHelper.removeItem(items, slot, count);
-        if (!removed.isEmpty()) setChanged();
-        return removed;
-    }
-
-    @Override
-    public ItemStack removeItemNoUpdate(int slot) {
-        return ContainerHelper.takeItem(items, slot);
-    }
-
-    @Override
-    public void setItem(int slot, ItemStack stack) {
-        items.set(slot, stack);
-        if (stack.getCount() > getMaxStackSize()) stack.setCount(getMaxStackSize());
+    public void insert(ItemStack stack) {
+        for (int i = 0; i < getContainerSize() && !stack.isEmpty(); i++) {
+            ItemStack existing = getItem(i);
+            if (existing.isEmpty() || !canPlaceItem(i, stack) || !ItemStack.isSameItemSameTags(existing, stack)) continue;
+            int space = Math.min(getMaxStackSize(), existing.getMaxStackSize()) - existing.getCount();
+            int moved = Math.min(space, stack.getCount());
+            if (moved <= 0) continue;
+            existing.grow(moved);
+            stack.shrink(moved);
+        }
+        for (int i = 0; i < getContainerSize() && !stack.isEmpty(); i++) {
+            if (!getItem(i).isEmpty() || !canPlaceItem(i, stack)) continue;
+            setItem(i, stack.split(Math.min(stack.getCount(), stack.getMaxStackSize())));
+        }
         setChanged();
     }
 
     @Override
     public void setChanged() {
-        dirty = true;
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return true;
+        super.setChanged();
+        flush();
     }
 
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
-        return bundle.accepts(stack);
-    }
-
-    @Override
-    public void clearContent() {
-        items.clear();
-        setChanged();
+        return !isLocked(slot) && bundle.accepts(stack);
     }
 
 }

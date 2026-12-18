@@ -10,5 +10,11 @@
   "bundle.hbs_bundles.nature": "Nature",
   "bundle.hbs_bundles.blocks": "Blocks",
   "bundle.hbs_bundles.ores": "Ores",
-  "bundle.hbs_bundles.main": "Inventory"
+  "bundle.hbs_bundles.main": "Inventory",
+  "message.hbs_bundles.slots_unlocked": "%s bundle: %s slots unlocked",
+  "message.hbs_bundles.slots_maxed": "%s bundle already has every slot unlocked",
+  "message.hbs_bundles.bundle_full": "No room in the %s bundle",
+  "message.hbs_bundles.bundle_recovered": "Recovered your %s bundle",
+  "message.hbs_bundles.bundle_recovered_overflow": "Recovered your %s bundle, %s stacks did not fit and were dropped",
+  "tooltip.hbs_bundles.bundle_contents": "Holds %s stacks, use to return them to your bundle"
 }

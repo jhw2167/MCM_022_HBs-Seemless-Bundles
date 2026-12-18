@@ -1,9 +1,11 @@
 package com.holybuckets.bundle;
 
 
+import com.holybuckets.bundle.command.CommandList;
 import com.holybuckets.bundle.config.BundlesConfig;
 import com.holybuckets.bundle.config.ModConfig;
 import com.holybuckets.bundle.core.BundleViewSwitcher;
+import com.holybuckets.bundle.core.PlayerBundles;
 import com.holybuckets.foundation.event.EventRegistrar;
 import net.blay09.mods.balm.api.Balm;
 import net.blay09.mods.balm.api.event.EventPriority;
@@ -28,6 +30,8 @@ public class BundlesMain {
     {
         EventRegistrar registrar = EventRegistrar.getInstance();
         BundleViewSwitcher.init(registrar);
+        PlayerBundles.init(registrar);
+        CommandList.register();
 
         registrar.registerOnBeforeServerStarted(BundlesMain::onBeforeServerStarted, EventPriority.High);
         registrar.registerOnServerStopped(this::onServerStopped, EventPriority.Low);

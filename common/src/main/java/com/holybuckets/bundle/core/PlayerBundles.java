@@ -1,44 +1,55 @@
 package com.holybuckets.bundle.core;
 
-import com.holybuckets.bundle.Constants;
-import net.minecraft.nbt.CompoundTag;
+import com.holybuckets.bundle.item.BucketsBundleItem;
+import com.holybuckets.foundation.event.EventRegistrar;
+import net.blay09.mods.balm.api.event.LivingDeathEvent;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 
 import javax.annotation.Nullable;
+import java.lang.ref.WeakReference;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.StringJoiner;
+import java.util.WeakHashMap;
 
 public class PlayerBundles {
 
-    public static final String TAG = Constants.MOD_ID;
+    private static final Map<Player, PlayerBundles> PLAYER_BUNDLES = Collections.synchronizedMap(new WeakHashMap<>());
 
-    private final Player player;
-    private final Map<BucketsBundle, ItemStack> bundleItems = new EnumMap<>(BucketsBundle.class);
+    private final WeakReference<Player> player;
     private final Map<BucketsBundle, BucketsBundleInventory> inventories = new EnumMap<>(BucketsBundle.class);
     @Nullable
     private BucketsBundle activeTab;
 
-    public PlayerBundles(Player player) {
-        this.player = player;
+    private PlayerBundles(Player player) {
+        this.player = new WeakReference<>(player);
+    }
+
+    public static void init(EventRegistrar reg) {
+        reg.registerOnPlayerDeath(PlayerBundles::onPlayerDeath);
+    }
+
+    private static void onPlayerDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        if (player.level().getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
+        PlayerBundles bundles = get(player);
+        if (bundles != null) bundles.dropContents();
     }
 
     @Nullable
     public static PlayerBundles get(@Nullable Player player) {
-        if (player instanceof IBundleHolder holder) return holder.hbs_bundles$getBundles();
-        return null;
+        if (player == null) return null;
+        return PLAYER_BUNDLES.computeIfAbsent(player, PlayerBundles::new);
     }
 
+    @Nullable
     public Player getPlayer() {
-        return player;
-    }
-
-    public ItemStack getBundleItem(BucketsBundle bundle) {
-        return bundleItems.getOrDefault(bundle, ItemStack.EMPTY);
-    }
-
-    public boolean hasBundle(BucketsBundle bundle) {
-        return !getBundleItem(bundle).isEmpty();
+        return player.get();
     }
 
     @Nullable
@@ -50,38 +61,58 @@ public class PlayerBundles {
         this.activeTab = tab;
     }
 
-
-    public void setBundleItem(BucketsBundle bundle, ItemStack stack) {
-
-    }
-
-    public ItemStack removeBundleItem(BucketsBundle bundle) {
-        return ItemStack.EMPTY;
-    }
-
-    @Nullable
     public BucketsBundleInventory getInventory(BucketsBundle bundle) {
-        return null;
+        return inventories.computeIfAbsent(bundle, b -> new BucketsBundleInventory(b, resolveSource(b)));
     }
 
-    public void flushAll() {
+    private ItemStack resolveSource(BucketsBundle bundle) {
+        Player player = getPlayer();
+        if (player == null || player.level().isClientSide) return ItemStack.EMPTY;
+        PlayerEnderChestContainer enderChest = player.getEnderChestInventory();
+        int slot = bundle.getEnderChestSlot();
+        if (slot >= enderChest.getContainerSize()) return ItemStack.EMPTY;
 
+        ItemStack stack = enderChest.getItem(slot);
+        if (stack.getItem() instanceof BucketsBundleItem) return stack;
+        if (!stack.isEmpty()) return ItemStack.EMPTY;
+
+        stack = new ItemStack(bundle.getBundleItem());
+        enderChest.setItem(slot, stack);
+        return stack;
     }
 
-    public void save(CompoundTag tag) {
-
+    public void dropContents() {
+        Player player = getPlayer();
+        if (player == null) return;
+        for (BucketsBundle bundle : BucketsBundle.values()) {
+            BucketsBundleInventory inventory = getInventory(bundle);
+            if (inventory.isEmpty()) continue;
+            ItemStack drop = new ItemStack(bundle.getBundleItem());
+            BucketsBundleItem.writeContents(drop, inventory.copyItems());
+            inventory.clearContent();
+            player.drop(drop, true, false);
+        }
     }
 
-    public void load(CompoundTag tag) {
-
+    public String encodeUnlockedSlots() {
+        StringJoiner joiner = new StringJoiner(",");
+        for (BucketsBundle bundle : BucketsBundle.values()) {
+            joiner.add(bundle.getId() + "=" + getInventory(bundle).getUnlockedSlots());
+        }
+        return joiner.toString();
     }
 
-    public void onDropEquipment() {
-
-    }
-
-    public void restoreFrom(PlayerBundles oldBundles, boolean keepEverything) {
-
+    public void decodeUnlockedSlots(String content) {
+        for (String entry : content.split(",")) {
+            String[] parts = entry.split("=");
+            if (parts.length != 2) continue;
+            BucketsBundle bundle = BucketsBundle.fromId(parts[0]);
+            if (bundle == null) continue;
+            try {
+                getInventory(bundle).setUnlockedSlots(Integer.parseInt(parts[1]));
+            } catch (NumberFormatException ignored) {
+            }
+        }
     }
 
 }

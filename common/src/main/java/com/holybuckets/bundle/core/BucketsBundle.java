@@ -19,13 +19,15 @@ public enum BucketsBundle {
 
     TOOLS("tools", () -> Items.IRON_PICKAXE, () -> ModItems.toolsBundle),
     MAGIC("magic", () -> Items.POTION, () -> ModItems.magicBundle),
-    NATURE("nature", () -> Items.PORKCHOP, () -> ModItems.natureBundle),
+    NATURE("nature", () -> Items.LEATHER, () -> ModItems.natureBundle),
     BLOCKS("blocks", () -> Items.STONE_BRICKS, () -> ModItems.blocksBundle),
     ORES("ores", () -> Items.RAW_IRON, () -> ModItems.oresBundle);
 
     public static final int ROWS = 3;
     public static final int COLUMNS = 9;
     public static final int SIZE = ROWS * COLUMNS;
+    public static final int ENDER_CHEST_BUNDLE_START = 54;
+    public static final int ENDER_CHEST_SIZE = ENDER_CHEST_BUNDLE_START + 5;
 
     private final String id;
     private final Supplier<Item> icon;
@@ -47,6 +49,10 @@ public enum BucketsBundle {
 
     public Item getBundleItem() {
         return bundleItem.get();
+    }
+
+    public int getEnderChestSlot() {
+        return ENDER_CHEST_BUNDLE_START + ordinal();
     }
 
     public Component getTitle() {
