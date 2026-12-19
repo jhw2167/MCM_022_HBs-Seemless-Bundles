@@ -2,10 +2,12 @@ package com.holybuckets.bundle.client;
 
 import com.holybuckets.bundle.Constants;
 import com.holybuckets.bundle.core.BucketsBundle;
+import com.holybuckets.bundle.core.BucketsBundleInventory;
 import com.holybuckets.bundle.core.BundleView;
 import com.holybuckets.bundle.core.BundleViewSwitcher;
 import com.holybuckets.bundle.core.PlayerBundles;
 import com.holybuckets.bundle.mixin.AccessorAbstractContainerScreen;
+import com.holybuckets.foundation.CommonClass;
 import com.holybuckets.foundation.client.ClientEventRegistrar;
 import com.holybuckets.foundation.event.custom.SimpleMessageEvent;
 import com.holybuckets.foundation.networking.SimpleStringMessage;
@@ -20,10 +22,13 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+import java.util.EnumMap;
+import java.util.Map;
 
 public class BundleTabsClient {
 
@@ -32,18 +37,18 @@ public class BundleTabsClient {
     private static final ResourceLocation TEXTURE = new ResourceLocation(Constants.MOD_ID, "textures/gui/bundle_inv.png");
     private static final Component MAIN_TITLE = Component.translatable("bundle." + Constants.MOD_ID + "." + BundleViewSwitcher.MAIN_TAB);
 
-    private static final int TOP_TAB_WIDTH = 26;
-    private static final int TOP_TAB_HEIGHT = 28;
+    private static final int TOP_TAB_WIDTH = 24;
+    private static final int TOP_TAB_HEIGHT = 26;
     private static final int TOP_TAB_HOVER_V = 0;
-    private static final int TOP_TAB_BASE_V = 28;
+    private static final int TOP_TAB_BASE_V = 26;
     private static final int TOP_TAB_HOME_U = 0;
     private static final int TOP_TAB_COLOR_U = 2 * TOP_TAB_WIDTH;
-    private static final int TOP_TAB_GAP = 2;
-    private static final int TOP_TAB_MARGIN = 1;
-    private static final float TOP_TAB_ICON_SCALE = 0.625F;
-    private static final int TOP_TAB_ICON_SIZE = 10;
+    private static final int TOP_TAB_GAP = 0;
+    private static final int TOP_TAB_MARGIN = 0;
+    private static final float TOP_TAB_ICON_SCALE = 0.75F;
+    private static final int TOP_TAB_ICON_SIZE = 12;
     private static final int TOP_TAB_ICON_X = (TOP_TAB_WIDTH - TOP_TAB_ICON_SIZE) / 2;
-    private static final int TOP_TAB_ICON_Y = 10;
+    private static final int TOP_TAB_ICON_Y = 8;
 
     private static final int SLOT_V = 56;
     private static final int SLOT_SIZE = 18;
@@ -63,6 +68,7 @@ public class BundleTabsClient {
         BucketsBundle.ORES, BucketsBundle.BLOCKS, BucketsBundle.NATURE, BucketsBundle.MAGIC, BucketsBundle.TOOLS
     };
 
+    private static Map<BucketsBundle, Integer> unlockedSlots = new EnumMap<>(BucketsBundle.class);
     private static boolean consumedClick = false;
     @Nullable
     private static BucketsBundle activeTab;
@@ -75,11 +81,16 @@ public class BundleTabsClient {
         reg.registerOnScreenDrawPost(BundleTabsClient::onScreenDrawPost);
         reg.registerOnSimpleMessage(BundleViewSwitcher.MSG_TAB_SELECTED, BundleTabsClient::onTabSelectedMessage);
         reg.registerOnSimpleMessage(BundleViewSwitcher.MSG_SYNC_SLOTS, BundleTabsClient::onSyncSlotsMessage);
+        reg.registerOnSimpleMessage(BundleViewSwitcher.MSG_HEADS_UP, BundleTabsClient::onHeadsUpMessage);
     }
 
     @Nullable
     public static BucketsBundle getActiveTab() {
         return activeTab;
+    }
+
+    public static boolean isServerOnlyMenu(AbstractContainerMenu menu, Player player) {
+        return activeTab != null && menu == player.inventoryMenu;
     }
 
 
@@ -261,17 +272,33 @@ public class BundleTabsClient {
             Player player = mc.player;
             if (player == null) return;
             activeTab = bundle;
-            if (bundle == null) BundleViewSwitcher.restoreMainView(player.inventoryMenu, player);
-            else BundleViewSwitcher.applyView(player.inventoryMenu, player, bundle);
+            BundleViewSwitcher.restoreMainView(player.inventoryMenu, player);
+            if (bundle == null) return;
+            BucketsBundleInventory display = new BucketsBundleInventory(bundle, ItemStack.EMPTY);
+            display.setUnlockedSlots(unlockedSlots.getOrDefault(bundle, 0));
+            BundleViewSwitcher.swapMainSlots(player.inventoryMenu, player, new BundleView(player, display));
         });
     }
 
+    private static void onHeadsUpMessage(SimpleMessageEvent event) {
+        String key = event.getContent();
+        Minecraft mc = Minecraft.getInstance();
+        mc.execute(() -> CommonClass.MESSAGER.sendBottomHeadsUp(mc.player, Component.translatable(key).getString()));
+    }
+
     private static void onSyncSlotsMessage(SimpleMessageEvent event) {
-        String content = event.getContent();
+        Map<BucketsBundle, Integer> slots = PlayerBundles.decodeUnlockedSlots(event.getContent());
         Minecraft mc = Minecraft.getInstance();
         mc.execute(() -> {
-            PlayerBundles bundles = PlayerBundles.get(mc.player);
-            if (bundles != null) bundles.decodeUnlockedSlots(content);
+            unlockedSlots = slots;
+            Player player = mc.player;
+            if (player == null) return;
+            for (Slot slot : player.inventoryMenu.slots) {
+                if (!(slot.container instanceof BundleView view)) continue;
+                BucketsBundleInventory display = view.getDelegate();
+                display.setUnlockedSlots(slots.getOrDefault(display.getBundle(), 0));
+                return;
+            }
         });
     }
 

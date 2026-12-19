@@ -5,7 +5,6 @@ import com.holybuckets.bundle.mixin.AccessorSlot;
 import com.holybuckets.foundation.event.EventRegistrar;
 import com.holybuckets.foundation.event.custom.SimpleMessageEvent;
 import com.holybuckets.foundation.networking.SimpleStringMessage;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
@@ -23,6 +22,7 @@ public class BundleViewSwitcher {
     public static final String MSG_TAB_SELECTED = Constants.MOD_ID + ":tab_selected";
     public static final String MSG_DEPOSIT_CARRIED = Constants.MOD_ID + ":deposit_carried";
     public static final String MSG_SYNC_SLOTS = Constants.MOD_ID + ":sync_slots";
+    public static final String MSG_HEADS_UP = Constants.MOD_ID + ":heads_up";
     public static final String MAIN_TAB = "main";
 
     public static void init(EventRegistrar reg) {
@@ -52,7 +52,7 @@ public class BundleViewSwitcher {
         SimpleStringMessage.createAndFire(player, MSG_TAB_SELECTED, bundle == null ? MAIN_TAB : bundle.getId());
         if (bundle == null) restoreMainView(menu, player);
         else applyView(menu, player, bundle);
-        menu.broadcastChanges();
+        menu.broadcastFullState();
     }
 
     public static void syncSlots(ServerPlayer player) {
@@ -64,11 +64,14 @@ public class BundleViewSwitcher {
     public static void applyView(AbstractContainerMenu menu, Player player, BucketsBundle bundle) {
         PlayerBundles bundles = PlayerBundles.get(player);
         if (bundles == null) return;
-        BundleView view = new BundleView(player, bundles.getInventory(bundle));
-        for (Slot slot : menu.slots) {
-            if (isPlayerMainSlot(slot, player)) setSlotContainer(slot, view);
-        }
+        swapMainSlots(menu, player, new BundleView(player, bundles.getInventory(bundle)));
         bundles.setActiveTab(bundle);
+    }
+
+    public static void swapMainSlots(AbstractContainerMenu menu, Player player, Container container) {
+        for (Slot slot : menu.slots) {
+            if (isPlayerMainSlot(slot, player)) setSlotContainer(slot, container);
+        }
     }
 
     public static void restoreMainView(AbstractContainerMenu menu, Player player) {
@@ -95,7 +98,7 @@ public class BundleViewSwitcher {
             if (bundles == null || !bundle.accepts(carried)) return;
             bundles.getInventory(bundle).insert(carried);
             if (!carried.isEmpty()) {
-                player.displayClientMessage(Component.translatable("message." + Constants.MOD_ID + ".bundle_full", bundle.getTitle()), true);
+                SimpleStringMessage.createAndFire(player, MSG_HEADS_UP, "message." + Constants.MOD_ID + ".bundle_full");
             }
         }
 

@@ -18,7 +18,7 @@ import java.util.function.Supplier;
 public enum BucketsBundle {
 
     TOOLS("tools", () -> Items.IRON_PICKAXE, () -> ModItems.toolsBundle),
-    MAGIC("magic", () -> Items.POTION, () -> ModItems.magicBundle),
+    MAGIC("magic", () -> Items.ENCHANTED_BOOK, () -> ModItems.magicBundle),
     NATURE("nature", () -> Items.LEATHER, () -> ModItems.natureBundle),
     BLOCKS("blocks", () -> Items.STONE_BRICKS, () -> ModItems.blocksBundle),
     ORES("ores", () -> Items.RAW_IRON, () -> ModItems.oresBundle);

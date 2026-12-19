@@ -12,6 +12,7 @@
     ],
     "client": [
         "AccessorAbstractContainerScreen",
+        "MixinMultiPlayerGameMode",
         "MixinAbstractContainerScreen"
     ],
     "server": [

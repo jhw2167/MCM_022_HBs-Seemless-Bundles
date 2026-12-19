@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/bundle"
+    "layer0": "hbs_bundles:item/blocks_bundle"
   }
 }

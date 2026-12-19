@@ -1,11 +1,10 @@
 package com.holybuckets.bundle.item;
 
-import com.holybuckets.bundle.BundlesMain;
 import com.holybuckets.bundle.Constants;
 import com.holybuckets.bundle.core.BucketsBundle;
 import com.holybuckets.bundle.core.BucketsBundleInventory;
-import com.holybuckets.bundle.core.BundleViewSwitcher;
 import com.holybuckets.bundle.core.PlayerBundles;
+import com.holybuckets.foundation.CommonClass;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -49,14 +48,12 @@ public class BucketsBundleItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (!hasContents(stack)) return InteractionResultHolder.pass(stack);
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResultHolder.success(stack);
 
         PlayerBundles bundles = PlayerBundles.get(serverPlayer);
         if (bundles == null) return InteractionResultHolder.fail(stack);
-
-        BucketsBundleInventory inventory = bundles.getInventory(bundle);
-        if (hasContents(stack)) return recoverContents(serverPlayer, stack, inventory);
-        return unlockSlots(serverPlayer, stack, inventory);
+        return recoverContents(serverPlayer, stack, bundles.getInventory(bundle));
     }
 
     private InteractionResultHolder<ItemStack> recoverContents(ServerPlayer player, ItemStack stack, BucketsBundleInventory inventory) {
@@ -71,23 +68,6 @@ public class BucketsBundleItem extends Item {
         stack.shrink(1);
         player.containerMenu.broadcastChanges();
 
-        String key = dropped > 0 ? "bundle_recovered_overflow" : "bundle_recovered";
-        player.displayClientMessage(Component.translatable("message." + Constants.MOD_ID + "." + key, bundle.getTitle(), dropped), true);
-        return InteractionResultHolder.consume(stack);
-    }
-
-    private InteractionResultHolder<ItemStack> unlockSlots(ServerPlayer player, ItemStack stack, BucketsBundleInventory inventory) {
-        if (BundlesMain.CONFIG == null) return InteractionResultHolder.fail(stack);
-        if (inventory.getUnlockedSlots() >= BucketsBundle.SIZE) {
-            player.displayClientMessage(Component.translatable("message." + Constants.MOD_ID + ".slots_maxed", bundle.getTitle()), true);
-            return InteractionResultHolder.fail(stack);
-        }
-
-        inventory.setUnlockedSlots(inventory.getUnlockedSlots() + BundlesMain.CONFIG.slotsPerBundleItem);
-        if (!player.getAbilities().instabuild) stack.shrink(1);
-        BundleViewSwitcher.syncSlots(player);
-        player.displayClientMessage(Component.translatable("message." + Constants.MOD_ID + ".slots_unlocked",
-            bundle.getTitle(), inventory.getUnlockedSlots()), true);
         return InteractionResultHolder.consume(stack);
     }
 

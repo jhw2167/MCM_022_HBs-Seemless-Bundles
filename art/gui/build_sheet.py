@@ -7,10 +7,10 @@ OUT = os.path.join(HERE, "..", "..", "common", "src", "main", "resources", "asse
 COLORS = ["red", "blue", "green", "purple", "orange"]
 SLOTS = COLORS + ["locked"]
 
-TOP_TAB_W, TOP_TAB_H = 26, 28
-TAB_DUP_COLS = {10: 2, 11: 2}
-TAB_DUP_ROWS = {6: 1, 12: 1, 18: 2}
-HOME_ICON_OFFSET = (2, 2)
+TOP_TAB_W, TOP_TAB_H = 24, 26
+TAB_DUP_COLS = {10: 1, 11: 1}
+TAB_DUP_ROWS = {6: 1, 18: 1}
+HOME_ICON_OFFSET = (1, 1)
 SLOT_V, SLOT_SIZE = 56, 18
 SIDE_V, SIDE_W, SIDE_H = 74, 64, 32
 HOME_U = 128
