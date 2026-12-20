@@ -3,6 +3,8 @@ package com.holybuckets.bundle.client;
 import com.holybuckets.bundle.Constants;
 import com.holybuckets.bundle.core.BucketsBundle;
 import com.holybuckets.bundle.core.BucketsBundleInventory;
+import com.holybuckets.bundle.core.BundleTabHosts;
+import com.holybuckets.bundle.core.BundleTabLayout;
 import com.holybuckets.bundle.core.BundleView;
 import com.holybuckets.bundle.core.BundleViewSwitcher;
 import com.holybuckets.bundle.core.PlayerBundles;
@@ -12,13 +14,13 @@ import com.holybuckets.foundation.client.ClientEventRegistrar;
 import com.holybuckets.foundation.event.custom.SimpleMessageEvent;
 import com.holybuckets.foundation.networking.SimpleStringMessage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.blay09.mods.balm.api.event.client.DisconnectedFromServerEvent;
 import net.blay09.mods.balm.api.event.client.screen.ContainerScreenDrawEvent;
 import net.blay09.mods.balm.api.event.client.screen.ScreenDrawEvent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -74,6 +76,10 @@ public class BundleTabsClient {
     private static BucketsBundle activeTab;
     @Nullable
     private static Screen trackedScreen;
+    @Nullable
+    private static Screen layoutScreen;
+    @Nullable
+    private static BundleTabLayout layoutCache;
 
     public static void init(ClientEventRegistrar reg) {
         reg.registerOnContainerScreenDrawBackground(BundleTabsClient::onContainerDrawBackground);
@@ -82,6 +88,8 @@ public class BundleTabsClient {
         reg.registerOnSimpleMessage(BundleViewSwitcher.MSG_TAB_SELECTED, BundleTabsClient::onTabSelectedMessage);
         reg.registerOnSimpleMessage(BundleViewSwitcher.MSG_SYNC_SLOTS, BundleTabsClient::onSyncSlotsMessage);
         reg.registerOnSimpleMessage(BundleViewSwitcher.MSG_HEADS_UP, BundleTabsClient::onHeadsUpMessage);
+        reg.registerOnSimpleMessage(BundleTabHosts.MSG_MENU_BUNDLES_HEIGHT, BundleTabsClient::onMenuHeightMessage);
+        reg.registerOnDisconnectedFromServer(BundleTabsClient::onDisconnectedFromServer);
     }
 
     @Nullable
@@ -90,7 +98,14 @@ public class BundleTabsClient {
     }
 
     public static boolean isServerOnlyMenu(AbstractContainerMenu menu, Player player) {
-        return activeTab != null && menu == player.inventoryMenu;
+        return activeTab != null && menu == player.containerMenu && hasBundleView(menu);
+    }
+
+    private static boolean hasBundleView(AbstractContainerMenu menu) {
+        for (Slot slot : menu.slots) {
+            if (slot.container instanceof BundleView) return true;
+        }
+        return false;
     }
 
 
@@ -110,14 +125,25 @@ public class BundleTabsClient {
         return (AccessorAbstractContainerScreen) screen;
     }
 
+    @Nullable
+    private static BundleTabLayout tabLayout(AbstractContainerScreen<?> screen) {
+        if (screen == layoutScreen) return layoutCache;
+        Player player = Minecraft.getInstance().player;
+        layoutScreen = screen;
+        layoutCache = player == null ? null : BundleTabHosts.getLayout(screen.getMenu(), player);
+        return layoutCache;
+    }
+
     private static int tabX(AccessorAbstractContainerScreen s, int tab) {
         if (tab == 0) return s.getLeftPos() + TOP_TAB_MARGIN;
         int right = s.getLeftPos() + s.getImageWidth() - TOP_TAB_MARGIN - TOP_TAB_WIDTH;
         return right - (TAB_ORDER.length - tab) * (TOP_TAB_WIDTH + TOP_TAB_GAP);
     }
 
-    private static int tabY(AccessorAbstractContainerScreen s) {
-        return s.getTopPos() - TOP_TAB_HEIGHT;
+    private static int tabY(AbstractContainerScreen<?> screen) {
+        BundleTabLayout tabLayout = tabLayout(screen);
+        int offset = tabLayout == null ? BundleTabLayout.PLAYER_INVENTORY_TAB_OFFSET_Y : tabLayout.tabOffsetY();
+        return layout(screen).getTopPos() + offset - TOP_TAB_HEIGHT;
     }
 
     private static int sideX(AccessorAbstractContainerScreen s) {
@@ -128,9 +154,10 @@ public class BundleTabsClient {
         return s.getTopPos() + SIDE_Y + Math.max(0, tab - 1) * SIDE_TAB_HEIGHT;
     }
 
-    private static int hoveredTab(AccessorAbstractContainerScreen s, double mouseX, double mouseY) {
-        int y = tabY(s);
-        if (mouseY < y || mouseY >= s.getTopPos()) return -1;
+    private static int hoveredTab(AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
+        AccessorAbstractContainerScreen s = layout(screen);
+        int y = tabY(screen);
+        if (mouseY < y || mouseY >= y + TOP_TAB_HEIGHT) return -1;
         for (int i = TAB_ORDER.length; i >= 0; i--) {
             int x = tabX(s, i);
             if (mouseX >= x && mouseX < x + TOP_TAB_WIDTH) return i;
@@ -193,23 +220,23 @@ public class BundleTabsClient {
         gui.pose().translate(-s.getLeftPos(), -s.getTopPos(), 0.0F);
         RenderSystem.enableBlend();
         renderSideTabs(gui, screen, mouseX, mouseY);
-        renderTopTabs(gui, s, mouseX, mouseY);
+        renderTopTabs(gui, screen, mouseX, mouseY);
         RenderSystem.disableBlend();
         gui.pose().popPose();
     }
 
-    private static void renderTopTabs(GuiGraphics gui, AccessorAbstractContainerScreen s, int mouseX, int mouseY) {
-        int hovered = hoveredTab(s, mouseX, mouseY);
+    private static void renderTopTabs(GuiGraphics gui, AbstractContainerScreen<?> screen, int mouseX, int mouseY) {
+        int hovered = hoveredTab(screen, mouseX, mouseY);
         int selected = tabIndex(activeTab);
         for (int i = 0; i <= TAB_ORDER.length; i++) {
-            if (i != hovered) renderTopTab(gui, s, i, i == selected);
+            if (i != hovered) renderTopTab(gui, screen, i, i == selected);
         }
-        if (hovered >= 0) renderTopTab(gui, s, hovered, true);
+        if (hovered >= 0) renderTopTab(gui, screen, hovered, true);
     }
 
-    private static void renderTopTab(GuiGraphics gui, AccessorAbstractContainerScreen s, int tab, boolean outlined) {
-        int x = tabX(s, tab);
-        int y = tabY(s);
+    private static void renderTopTab(GuiGraphics gui, AbstractContainerScreen<?> screen, int tab, boolean outlined) {
+        int x = tabX(layout(screen), tab);
+        int y = tabY(screen);
         int u = tab == 0 ? TOP_TAB_HOME_U : TOP_TAB_COLOR_U + (tab - 1) * TOP_TAB_WIDTH;
         int v = outlined ? TOP_TAB_HOVER_V : TOP_TAB_BASE_V;
         gui.blit(TEXTURE, x, y, u, v, TOP_TAB_WIDTH, TOP_TAB_HEIGHT);
@@ -256,7 +283,7 @@ public class BundleTabsClient {
     private static void onScreenDrawPost(ScreenDrawEvent.Post event) {
         if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || !hasTabs(screen)) return;
         if (!screen.getMenu().getCarried().isEmpty()) return;
-        int tab = hoveredTab(layout(screen), event.getMouseX(), event.getMouseY());
+        int tab = hoveredTab(screen, event.getMouseX(), event.getMouseY());
         if (tab < 0) return;
 
         BucketsBundle bundle = tabBundle(tab);
@@ -272,11 +299,28 @@ public class BundleTabsClient {
             Player player = mc.player;
             if (player == null) return;
             activeTab = bundle;
-            BundleViewSwitcher.restoreMainView(player.inventoryMenu, player);
+            AbstractContainerMenu menu = player.containerMenu;
+            BundleViewSwitcher.restoreMainView(menu, player);
             if (bundle == null) return;
             BucketsBundleInventory display = new BucketsBundleInventory(bundle, ItemStack.EMPTY);
             display.setUnlockedSlots(unlockedSlots.getOrDefault(bundle, 0));
-            BundleViewSwitcher.swapMainSlots(player.inventoryMenu, player, new BundleView(player, display));
+            BundleViewSwitcher.swapMainSlots(menu, player, new BundleView(player, display));
+        });
+    }
+
+    private static void onMenuHeightMessage(SimpleMessageEvent event) {
+        String entry = event.getContent();
+        Minecraft.getInstance().execute(() -> {
+            BundleTabHosts.putClientHeight(entry);
+            layoutScreen = null;
+        });
+    }
+
+    private static void onDisconnectedFromServer(DisconnectedFromServerEvent event) {
+        Minecraft.getInstance().execute(() -> {
+            BundleTabHosts.clearClientHeights();
+            layoutScreen = null;
+            layoutCache = null;
         });
     }
 
@@ -293,7 +337,7 @@ public class BundleTabsClient {
             unlockedSlots = slots;
             Player player = mc.player;
             if (player == null) return;
-            for (Slot slot : player.inventoryMenu.slots) {
+            for (Slot slot : player.containerMenu.slots) {
                 if (!(slot.container instanceof BundleView view)) continue;
                 BucketsBundleInventory display = view.getDelegate();
                 display.setUnlockedSlots(slots.getOrDefault(display.getBundle(), 0));
@@ -318,12 +362,12 @@ public class BundleTabsClient {
 
 
     public static boolean hasTabs(AbstractContainerScreen<?> screen) {
-        return screen instanceof InventoryScreen;
+        return tabLayout(screen) != null;
     }
 
     public static boolean isOverBundleUi(AbstractContainerScreen<?> screen, double mouseX, double mouseY) {
         if (!hasTabs(screen)) return false;
-        return hoveredTab(layout(screen), mouseX, mouseY) >= 0 || hoveredSide(screen, mouseX, mouseY) >= 0;
+        return hoveredTab(screen, mouseX, mouseY) >= 0 || hoveredSide(screen, mouseX, mouseY) >= 0;
     }
 
     public static boolean onMouseClicked(AbstractContainerScreen<?> screen, double mouseX, double mouseY, int button) {
@@ -337,7 +381,7 @@ public class BundleTabsClient {
             return true;
         }
 
-        int tab = hoveredTab(layout(screen), mouseX, mouseY);
+        int tab = hoveredTab(screen, mouseX, mouseY);
         if (tab >= 0) {
             BucketsBundle bundle = tabBundle(tab);
             if (bundle != activeTab) requestTab(bundle);

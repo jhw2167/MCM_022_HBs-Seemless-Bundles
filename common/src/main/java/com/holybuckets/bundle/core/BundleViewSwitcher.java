@@ -46,7 +46,7 @@ public class BundleViewSwitcher {
     public static void selectTab(ServerPlayer player, @Nullable BucketsBundle bundle) {
         PlayerBundles bundles = PlayerBundles.get(player);
         AbstractContainerMenu menu = player.containerMenu;
-        if (bundles == null || menu != player.inventoryMenu) return;
+        if (bundles == null || !BundleTabHosts.isSupported(menu, player)) return;
 
         syncSlots(player);
         SimpleStringMessage.createAndFire(player, MSG_TAB_SELECTED, bundle == null ? MAIN_TAB : bundle.getId());

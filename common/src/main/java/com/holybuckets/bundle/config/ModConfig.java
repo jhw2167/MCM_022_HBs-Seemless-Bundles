@@ -3,6 +3,7 @@ package com.holybuckets.bundle.config;
 import com.holybuckets.bundle.LoggerProject;
 import com.holybuckets.bundle.config.json.BundleWhitelistJsonConfig;
 import com.holybuckets.bundle.core.BucketsBundle;
+import com.holybuckets.bundle.core.BundleTabHosts;
 import com.holybuckets.foundation.HBUtil;
 import net.minecraft.ResourceLocationException;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +26,7 @@ public class ModConfig {
     private BundleWhitelistJsonConfig whitelistConfig = new BundleWhitelistJsonConfig();
     private final Map<BucketsBundle, Set<Item>> whitelistItems = new EnumMap<>(BucketsBundle.class);
     private final Map<BucketsBundle, Set<TagKey<Item>>> whitelistTags = new EnumMap<>(BucketsBundle.class);
+    private final Map<String, Integer> bundleTabHeights = new HashMap<>();
 
     private ModConfig() {
         for (BucketsBundle bundle : BucketsBundle.values()) {
@@ -59,6 +61,10 @@ public class ModConfig {
 
     public Set<TagKey<Item>> getWhitelistTags(BucketsBundle bundle) {
         return Collections.unmodifiableSet(whitelistTags.get(bundle));
+    }
+
+    public Map<String, Integer> getBundleTabHeights() {
+        return Collections.unmodifiableMap(bundleTabHeights);
     }
 
     public boolean isWhitelisted(BucketsBundle bundle, ItemStack stack) {
@@ -96,6 +102,21 @@ public class ModConfig {
 
             LoggerProject.logInfo(CLASS_ID + "001", "Bundle '" + bundle.getId() + "' accepts " + items.size() + " item(s) and " + tags.size() + " item tag(s)");
         }
+
+        loadBundleTabHeights(c.bundleTabMenus);
+    }
+
+    private void loadBundleTabHeights(@Nullable Collection<String> entries)
+    {
+        bundleTabHeights.clear();
+        if (entries == null) return;
+
+        for (String entry : entries) {
+            Map.Entry<String, Integer> decoded = BundleTabHosts.decode(entry);
+            if (decoded == null) LoggerProject.logWarning(CLASS_ID + "007", "Invalid bundle tab menu entry '" + entry + "'; expected menu=px, skipping");
+            else bundleTabHeights.put(decoded.getKey(), decoded.getValue());
+        }
+        LoggerProject.logInfo(CLASS_ID + "008", "Bundle tabs enabled for " + bundleTabHeights.size() + " menu(s)");
     }
 
     private BundleWhitelistJsonConfig loadWhitelistConfig(String configPath)
